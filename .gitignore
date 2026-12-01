@@ -1,0 +1,23 @@
+# Build outputs & local proprietary inputs (never commit to public repo)
+/build/
+/dist/
+/out/
+/local-inputs/
+/device-dump/
+/airdrop-kit
+
+# Compiled binaries & kernel modules
+*.ko
+*.o
+*.mod
+!go.mod
+*.mod.c
+*.mod.o
+*.so
+*.zip
+*.tar.gz
+*.img
+Module.symvers
+modules.order
+.*.cmd
+.*.d
