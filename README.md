@@ -19,7 +19,7 @@
   - 无 `post-fs-data.sh`、无启动期 `sepolicy.rule`、无分区覆盖挂载，绝不阻塞开机；
   - 仅在 `sys.boot_completed=1` 且原厂 Wi-Fi 稳定后再异步热切换；
   - OTA 升级换内核自动停用退避；
-  - 换驱动前经 `fsync` 原子落盘保护标记，加载后观察 15 秒稳定性才清除；异常重启 **1 次立即熔断停用**，普通失败当场热回滚原厂 Wi-Fi（连续 2 次停用）；
+  - 换驱动前经 `fsync` 原子写入保护标记，加载后观察 15 秒稳定性才清除；异常重启 **1 次立即熔断停用**，普通失败当场热回滚原厂 Wi-Fi（连续 2 次停用）；
   - KernelSU 管理器点「执行」即可不重启热切换回原厂或恢复开启。
 - **零依赖 Go 移植工具链 (`airdrop-kit`)**：
   - `extract-symvers`：直接从手机原厂 `boot.img`（`PREL32 __ksymtab/__kcrctab`）与 `vendor_dlkm`/`system_dlkm` 提取权威 `Module.symvers` 并交叉核对零失配。

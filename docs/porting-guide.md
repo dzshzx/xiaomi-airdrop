@@ -70,7 +70,7 @@ go build -o airdrop-kit ./cmd/airdrop-kit
    git -C /path/to/wlan-songyuan apply --check /path/to/xiaomi-airdrop/patches/qcacld-3.0-sm8850.patch
    ```
    - **同代 SM8850 机型**：通常可直接 `git apply` 干净合入。
-   - **跨代机型（如 SM8750 / SM8650）**：`opairshare` 独立头文件（`wma_opairshare_*.h`、`wlan_hdd_opairshare_*.h`、`dp_opairshare_rx_audit.h`、`wlan_policy_mgr_opairshare_sta_coexist.h`）可直接落盘，其余少量挂接点（`wlan_hdd_wondertap.c`、`wlan_hdd_tx_rx.c`、`wlan_hdd_wmm.c`、`target_if_vdev_mgr_tx_ops.c`、`wma_data.c`、`dp_tx.c`、`dp_rx_mon_dest_1.0.c`）按 `patches/qcacld-3.0-sm8850.patch` 中的上下文手工对齐即可。
+   - **跨代机型（如 SM8750 / SM8650）**：`opairshare` 独立头文件（`wma_opairshare_*.h`、`wlan_hdd_opairshare_*.h`、`dp_opairshare_rx_audit.h`、`wlan_policy_mgr_opairshare_sta_coexist.h`）可直接复制到源码目录，其余少量挂接点（`wlan_hdd_wondertap.c`、`wlan_hdd_tx_rx.c`、`wlan_hdd_wmm.c`、`target_if_vdev_mgr_tx_ops.c`、`wma_data.c`、`dp_tx.c`、`dp_rx_mon_dest_1.0.c`）按 `patches/qcacld-3.0-sm8850.patch` 中的上下文手工对齐即可。
    - **移植必核对项**：
      - `wlan_hdd_tx_rx.c` / `wlan_hdd_wmm.c` 中对 `real_num_tx_queues == 1` 的单队列保护；
      - 5 GHz 信道使用 `WMI_HOST_MODE_11NA_HT20` 与 `cfreq1`/`ch_width` 对齐；

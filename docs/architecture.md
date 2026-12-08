@@ -53,9 +53,9 @@ flowchart TD
 KernelSU 模块（`module-template/`）面向日常开机自启设计，把“绝不导致手机不开机”放在最高优先级：
 
 1. **零启动期阻塞**：不包含 `post-fs-data.sh`、不包含启动期 `sepolicy.rule`、不挂载 `/system` 或 `/vendor` 覆盖目录；`service.sh` 仅脱离终端拉起 `boot-worker.sh` 并在毫秒级返回。
-2. **启动门禁前置（OTA 自动退避）**：`boot-worker.sh` 首先校验 `ro.product.device` 与 `uname -r` 通配符；一旦系统 OTA 升级更换了内核，模块立刻自动创建 `disable` 停用自己并保留原厂 Wi-Fi，不尝试加载旧驱动。
+2. **启动检查前置（OTA 自动退避）**：`boot-worker.sh` 首先校验 `ro.product.device` 与 `uname -r` 通配符；一旦系统 OTA 升级更换了内核，模块立刻自动创建 `disable` 停用自己并保留原厂 Wi-Fi，不尝试加载旧驱动。
 3. **1 次异常重启熔断 + 2 次连续失败熔断**：
-   - 切换驱动前，通过 `write_atomic`（临时文件 + `fsync` + `mv` + 目录 `fsync`）落盘 `pending_boot_id`（当前 `boot_id`）和递增后的 `fail_count`。
+   - 切换驱动前，通过 `write_atomic`（临时文件 + `fsync` + `mv` + 目录 `fsync`）写入 `pending_boot_id`（当前 `boot_id`）和递增后的 `fail_count`。
    - 若加载期间或随后的稳定性观察期内发生内核崩溃/硬重启，下次开机检测到残留的旧 `pending_boot_id`（或损坏空文件），**1 次即熔断停用**（写入 `disable` 与原因到 `module.prop`）。
    - 若发生普通软失败，当场热回滚原厂 Wi-Fi，连续 2 次同样自动熔断停用。
 4. **事务式热回滚**：`load-stack.sh` 在临界区内屏蔽中断二次打断（`on_exit` 中 `set +e; trap '' INT TERM`）并精确跟踪 `HAL_RUNNING` 状态，任一步失败自动停 HAL、卸载测试模块、解除临时 INI 挂载、重装原厂驱动并恢复原 Wi-Fi 开关状态。
