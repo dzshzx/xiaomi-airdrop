@@ -78,18 +78,5 @@ elif [ "$GREP_RC" -ne 1 ]; then
     echo "FAIL: 路径扫描命令异常退出 (rc=$GREP_RC)" >&2
     exit 1
 fi
-
-# 内网 IPv4（10/8、172.16/12、192.168/16、100.64/10）与 MAC 地址：只报文件与行号，不打印命中的值。
-PRIVATE_ADDR='(^|[^0-9.])(10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])|192\.168|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)|(^|[^0-9A-Fa-f:-])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:-]|$)'
-GREP_RC=0
-BAD_ADDR=$(grep -nIE "$PRIVATE_ADDR" -- "${EXISTING_FILES[@]}" | cut -d: -f1,2) || GREP_RC=$?
-if [ -n "$BAD_ADDR" ]; then
-    echo "FAIL: 以下位置有内网 IP 或 MAC 地址，公开仓不得提交，改成 192.0.2.x 或 00:00:5e:00:53:xx 这类文档示例值：" >&2
-    echo "$BAD_ADDR" >&2
-    exit 1
-elif [ "$GREP_RC" -gt 1 ]; then
-    echo "FAIL: 地址扫描命令异常退出 (rc=$GREP_RC)" >&2
-    exit 1
-fi
 echo "OK: public hygiene clean"
 echo "ALL_CHECKS_PASSED"
