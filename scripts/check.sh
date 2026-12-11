@@ -35,11 +35,11 @@ go test -count=1 ./...
 
 echo "=== 4. Shell syntax check (sh -n / bash -n) ==="
 while IFS= read -r f; do
-    if head -n 1 "$f" | grep -q 'bash'; then
-        bash -n "$f"
-    else
-        sh -n "$f"
-    fi
+    IFS= read -r first_line <"$f" || true
+    case "$first_line" in
+        *bash*) bash -n "$f" ;;
+        *) sh -n "$f" ;;
+    esac
 done < <(find module-template tools scripts -type f \( -name '*.sh' -o -name 'update-binary' \) | sort)
 echo "OK: all shell scripts pass syntax check"
 
@@ -55,7 +55,9 @@ list_repo_files() {
 mapfile -d '' ALL_FILES < <(list_repo_files)
 EXISTING_FILES=()
 for f in "${ALL_FILES[@]}"; do
-    [ -f "$f" ] && EXISTING_FILES+=("$f")
+    if [ -f "$f" ]; then
+        EXISTING_FILES+=("$f")
+    fi
 done
 if [ "${#EXISTING_FILES[@]}" -eq 0 ]; then
     echo "FAIL: 未枚举到任何仓库文件，拒绝跳过检查" >&2
