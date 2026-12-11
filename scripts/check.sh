@@ -28,8 +28,9 @@ if [ -n "$UNFMT" ]; then
 fi
 echo "OK: gofmt clean"
 
-echo "=== 3. Run go vet & go test ==="
+echo "=== 3. Run go vet, staticcheck & go test ==="
 go vet ./...
+go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -count=1 ./...
 
 echo "=== 4. Shell syntax check (sh -n / bash -n) ==="

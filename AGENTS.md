@@ -25,4 +25,4 @@
 bash scripts/check.sh
 ```
 
-检查项：Go 版本与 `go.mod` 一致且无 `toolchain` 行、`gofmt` 格式检查、`go vet ./...`、`go test -count=1 ./...`、全部 `.sh` 脚本语法检查（`sh -n`）、以及公开仓禁入二进制/隐私内容扫描。
+检查项：Go 版本与 `go.mod` 一致且无 `toolchain` 行、`gofmt` 格式检查、`go vet ./...`、`staticcheck ./...`、`go test -count=1 ./...`、全部 `.sh` 脚本语法检查（`sh -n`）、以及公开仓禁入二进制/隐私内容扫描。
