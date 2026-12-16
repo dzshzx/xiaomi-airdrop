@@ -34,7 +34,7 @@ adb pull /data/local/tmp/airdrop-dump-<codename> ./device-dump/
 
 ## 3. 第二步：从原厂 `boot.img` 与 `.ko` 提取权威 `Module.symvers`
 
-GKI 内核开启了 `CONFIG_MODVERSIONS`，自编译 `.ko` 只要有任意一个导入符号 CRC 不一致就会被内核拒绝加载。直接用本仓 Go 工具从手机原厂 `boot.img` 和原厂 `.ko` 提取完整 `Module.symvers`：
+GKI 内核开启了 `CONFIG_MODVERSIONS`，自编译 `.ko` 只要有任意一个导入符号 CRC 不一致就会被内核拒绝加载。直接用本仓零依赖 Go 工具从手机原厂 `boot.img` 和原厂 `.ko` 提取完整 `Module.symvers`：
 
 ```bash
 go build -o airdrop-kit ./cmd/airdrop-kit
@@ -103,7 +103,7 @@ bash tools/build-ko.sh devices/<codename>.env
   --chip-name <WLAN_CHIP_NAME>
 ```
 
-只有当输出 **`ABI_AUDIT_PASS`**（`vermagic`、`this_module`、`sp_el0`、`wlan_hdd_cfg80211_ops`、`wonder_mac80211_ops`、`INI & /dev/wlan`、`CRC`、`KCFI` 全部 `OK`）后，才允许打包上机！
+只有当输出 **`ABI_AUDIT_PASS`**（`vermagic`、`this_module`、`sp_el0`、`wlan_hdd_cfg80211_ops`、`wonder_mac80211_ops`（`ieee80211_ops`）、`INI & /dev/wlan`、`CRC`、`KCFI` 全部 `OK`）后，才允许打包上机！
 
 > [!TIP]
 > 若某款机型的原厂 `cfg80211.ko` / `mac80211.ko` 开启了不同的 `CONFIG_*`（例如 `CONFIG_CFG80211_WEXT=y` 或 `CONFIG_MAC80211_DEBUGFS=y`），`audit-abi` 会精确打印 `wlan_hdd_cfg80211_ops` 中首个错位偏移，对照内核头文件增删对应 `-DCONFIG_*` 宏即可迅速对齐。
@@ -122,7 +122,7 @@ local-inputs/xos/
     └── libxos_novintf.so
 ```
 
-然后用 `airdrop-kit pack-module` 生成该机型专属的防变砖 KernelSU 模块：
+然后用 `airdrop-kit pack-module` 读取 `devices/<codename>.env` 渲染通用模板，校验全部 AArch64 ELF 载荷与内核 `vermagic` 并输出该机型专属的防变砖 KernelSU `.zip` 模块包：
 
 ```bash
 ./airdrop-kit pack-module \

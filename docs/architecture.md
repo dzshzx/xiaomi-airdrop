@@ -26,7 +26,7 @@ flowchart TD
 
 原生支持 AirDrop 的机型（如小米 18 Pro 或部分一加机型）在 Wi-Fi 固件内部开放了专用的直通（PAS/WonderTap）VDEV 类型。对于尚未获得官方固件更新的小米 17 等机型，强行替换其他机型/厂商的 `amss20.bin` 存在校验、射频校准与稳定性风险。
 
-**方案 B** 借鉴了 `Weverses/OPAirDrop` 的思路，**完全保留原厂 `amss20.bin` 不动**，仅在开源内核驱动层完成适配：
+**方案 B** 借鉴了 [Weverses/OPAirDrop](https://github.com/Weverses/OPAirDrop) 的 NDI 后端 PAS/WonderTap 补丁思路，**完全保留原厂 `amss20.bin` 固件不动、不修改 `boot`/`vendor`/`vendor_dlkm` 分区**，仅通过开源内核驱动补丁与适配小米设备树的 Wonder 虚拟 Soft-MAC 驱动实现 AWDL 空中收发：
 
 1. **NDI 后端映射（`passthru_fwtype=7`）**：向原厂高通固件申请标准 NAN Data Interface（NDI）VDEV，并在信道 149（5745 MHz，5 GHz `WMI_HOST_MODE_11NA_HT20`）启动；宿主侧维护仅主机态的 VDEV 状态转换（`passthru_ndi_no_up=1`），避免固件拒绝非标准控制指令。
 2. **WMI 原始帧发送与单队列适配**：AWDL 同步帧（PSF/MIF Action 帧）与数据帧经 `wondertap0` 注入，走 WMI 原始发送桥接与 DP 数据通路发出；同时对单发送队列（`real_num_tx_queues == 1`）做边界保护，防止高通多队列 WMM 索引越界。
@@ -35,13 +35,13 @@ flowchart TD
 
 ## 3. GKI 6.12 / HyperOS 实机趟出的 8 个关键 ABI 与运行时细节
 
-在 GKI 开启 `MODVERSIONS`、`CFI_CLANG`（KCFI）、`STACKPROTECTOR_STRONG` 与严格 SELinux 的真机环境下，单靠“编出 `.ko` 且 `vermagic` 相同”远远不够。以下 8 项均在真机实测中被直接命中，且已全部固化进 `airdrop-kit audit-abi` 和构建脚本：
+在 GKI 开启 `MODVERSIONS`、`CFI_CLANG`（KCFI）、`STACKPROTECTOR_STRONG` 与严格 SELinux 的真机环境下，单靠“编出 `.ko` 且 `vermagic` 相同”远远不够。以下 8 项与导出/导入符号 CRC、KCFI 类型哈希均在真机实测中被直接命中，并已固化进零依赖 Go 静态 ELF 校验器 `airdrop-kit audit-abi` 和构建脚本：
 
 | # | 症状 | 根因 | 解决与核对方式 |
 | :--- | :--- | :--- | :--- |
 | 1 | 模块加载后变成 `[permanent]` 无法 `rmmod` | 编译配置漏开 `CONFIG_DEBUG_INFO_BTF_MODULES=y`，导致 `struct module` 中 `exit` 指针偏移少 24 字节（`0x5e0` vs 原厂 `0x5f8`），内核读到 `NULL` | 在 Kbuild `.config` 开启 `CONFIG_DEBUG_INFO_BTF=y` 与 `CONFIG_DEBUG_INFO_BTF_MODULES=y`；`audit-abi` 逐字节比对 `.rela.gnu.linkonce.this_module` |
 | 2 | 潜在随机 `__stack_chk_fail` 内核崩溃 | 编译配置漏开 `CONFIG_SCHED_CLASS_EXT=y` / `CONFIG_EXT_GROUP_SCHED=y`，导致 `task_struct.stack_canary` 偏移差 192 字节（`0x650` vs 原厂 `0x710`） | 与手机 `/proc/config.gz` 对齐开启 `SCHED_CLASS_EXT`；`audit-abi` 直接解码 `.text` 中 `mrs xN, SP_EL0; ldr xM, [xN, #imm]` 核对偏移 |
-| 3 | `ieee80211_alloc_hw_nm` 与 `wiphy_new_nm` 报 `WARN_ON` 失败 | 原厂 `cfg80211.ko` / `mac80211.ko` 编译时开启了 `CONFIG_NL80211_TESTMODE=y` 与 `CONFIG_CFG80211_DEBUGFS=y`，未定义时回调表整体前移 16 字节 | 传入 `-DCONFIG_NL80211_TESTMODE=1 -DCONFIG_CFG80211_DEBUGFS=1` 及 `QCA_WIFI_FTM_NL80211=y`；`audit-abi` 比对 `wlan_hdd_cfg80211_ops` 全量回调偏移（0 差异） |
+| 3 | `ieee80211_alloc_hw_nm` 与 `wiphy_new_nm` 报 `WARN_ON` 失败 | 原厂 `cfg80211.ko` / `mac80211.ko` 编译时开启了 `CONFIG_NL80211_TESTMODE=y` 与 `CONFIG_CFG80211_DEBUGFS=y`，未定义时回调表整体前移 16 字节 | 传入 `-DCONFIG_NL80211_TESTMODE=1 -DCONFIG_CFG80211_DEBUGFS=1` 及 `QCA_WIFI_FTM_NL80211=y`；`audit-abi` 核对 `wlan_hdd_cfg80211_ops` 与 `wonder_mac80211_ops`（`ieee80211_ops`）回调布局（0 差异） |
 | 4 | 找不到 `WCNSS_qcom_cfg.ini` | 未传 `CHIP_NAME=peach_v2`，驱动拼接出 `qca_cld3_peach_v2/WCNSS_qcom_cfg.ini` | 传 `CHIP_NAME=<chip>`；`audit-abi` 检查 `.ko` 内嵌 INI 路径 |
 | 5 | `android.hardware.wifi-service` 无法打开 Wi-Fi | 未传 `WLAN_CTRL_NAME=wlan`，驱动未创建 `/dev/wlan` 控制字符设备 | 传 `WLAN_CTRL_NAME=wlan`；`audit-abi` 检查 `wlan_hdd_state_fops` 符号 |
 | 6 | `DomesticXOsComm` 注册服务报 `VINTF declaration error` | `com.domestic.xoscomm-V1-ndk.so` 调用了 `AIBinder_markVintfStability`，而原厂 `/vendor/etc/vintf/manifest` 未声明该 HAL | 用 3 行 `libxos_novintf.so` 通过 `LD_PRELOAD` 将 `AIBinder_markVintfStability` 置空，使其以默认 SYSTEM 稳定性注册，免改 `/vendor` |
@@ -52,7 +52,7 @@ flowchart TD
 
 KernelSU 模块（`module-template/`）面向日常开机自启设计，把“绝不导致手机不开机”放在最高优先级：
 
-1. **零启动期阻塞**：不包含 `post-fs-data.sh`、不包含启动期 `sepolicy.rule`、不挂载 `/system` 或 `/vendor` 覆盖目录；`service.sh` 仅脱离终端拉起 `boot-worker.sh` 并在毫秒级返回。
+1. **零启动期阻塞与开机后异步切换**：不包含 `post-fs-data.sh`、不包含启动期 `sepolicy.rule`、不挂载 `/system` 或 `/vendor` 覆盖目录；`service.sh` 仅脱离终端拉起 `boot-worker.sh` 并在毫秒级返回，由后者等到 `sys.boot_completed=1` 且原厂 Wi-Fi（`/dev/wlan`）稳定后再异步执行热切换。
 2. **启动检查前置（OTA 自动退避）**：`boot-worker.sh` 首先校验 `ro.product.device` 与 `uname -r` 通配符；一旦系统 OTA 升级更换了内核，模块立刻自动创建 `disable` 停用自己并保留原厂 Wi-Fi，不尝试加载旧驱动。
 3. **1 次异常重启熔断 + 2 次连续失败熔断**：
    - 切换驱动前，通过 `write_atomic`（临时文件 + `fsync` + `mv` + 目录 `fsync`）写入 `pending_boot_id`（当前 `boot_id`）和递增后的 `fail_count`。
